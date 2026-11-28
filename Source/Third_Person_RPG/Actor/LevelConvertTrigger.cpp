@@ -63,14 +63,6 @@ void ALevelConvertTrigger::OnOverlapBegin(UPrimitiveComponent* OverlappedComp, A
 	}
 
 	
-	if (LoadingScreen)
-	{
-		LoadingScreenWidget = CreateWidget<UUserWidget>(GetWorld(), LoadingScreen);
-		if (LoadingScreenWidget)
-		{
-			LoadingScreenWidget->AddToViewport(9999);
-		}
-	}
 
 	GetGameInstance()->GetSubsystem<ULevelPreloadSubsystem>()->OpenWithProgress(NextLevelName);
 

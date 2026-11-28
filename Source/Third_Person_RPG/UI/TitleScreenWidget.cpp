@@ -153,11 +153,6 @@ void UTitleScreenWidget::ExecuteSelection()
 		else if (!GI->DeleteSaveData()) return;
 	}
 	bStartingGame = true;
-	if (LoadingScreen)
-	{
-		LoadingScreenWidget = CreateWidget<UUserWidget>(GetWorld(), LoadingScreen);
-		if (LoadingScreenWidget) LoadingScreenWidget->AddToViewport(9999);
-	}
 	FTimerHandle TimerHandle;
 	GetWorld()->GetTimerManager().SetTimer(TimerHandle,
 		FTimerDelegate::CreateWeakLambda(this, [this, TargetMap]()

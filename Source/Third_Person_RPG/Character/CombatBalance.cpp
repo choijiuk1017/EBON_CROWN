@@ -18,7 +18,7 @@ namespace
 }
 
 bool CombatBalance::Apply(const UObject* Actor, int32& MaxHP, int32& CurrentHP,
-    int32& AttackPower, int32& Defense, int32& Reward)
+    int32& AttackPower, int32& Defense, int32& Reward, bool* AttackStaggerResistance)
 {
     const FString Section = FindProfile(Actor);
     if (Section.IsEmpty()) return false;
@@ -26,6 +26,8 @@ bool CombatBalance::Apply(const UObject* Actor, int32& MaxHP, int32& CurrentHP,
     GConfig->GetInt(*Section, TEXT("AttackPower"), AttackPower, GGameIni);
     GConfig->GetInt(*Section, TEXT("Defense"), Defense, GGameIni);
     GConfig->GetInt(*Section, TEXT("CurrencyReward"), Reward, GGameIni);
+    if (AttackStaggerResistance)
+        GConfig->GetBool(*Section, TEXT("ResistStaggerDuringAttacks"), *AttackStaggerResistance, GGameIni);
     MaxHP = FMath::Max(1, MaxHP);
     CurrentHP = MaxHP;
     AttackPower = FMath::Max(0, AttackPower);

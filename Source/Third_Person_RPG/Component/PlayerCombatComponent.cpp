@@ -3,10 +3,7 @@
 #include "PlayerCombatComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Sound/SoundBase.h"
-#include "Sound/SampleBufferIO.h"
-#include "Sound/SoundWave.h"
-#include "Audio.h"
-#include "Misc/FileHelper.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Character/TPRPlayerController.h"
 
 #include "Third_Person_RPG/Character/PlayerCharacter.h"
@@ -32,6 +29,9 @@
 UPlayerCombatComponent::UPlayerCombatComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	static ConstructorHelpers::FObjectFinder<USoundBase> Slash(TEXT("/Game/AudioSource/442903__qubodup__slash.442903__qubodup__slash"));
+	WeaponImpact = Slash.Object;
+	FistImpact = Slash.Object;
 
 }
 
@@ -42,23 +42,6 @@ void UPlayerCombatComponent::BeginPlay()
 	if (!OwnerPlayer)
 	{
 		OwnerPlayer = Cast<APlayerCharacter>(GetOwner());
-	}
-
-	if (!WeaponImpact || !FistImpact)
-	{
-		TArray<uint8> File;
-		FWaveModInfo Wave;
-		const FString Path = FPaths::ProjectContentDir() / TEXT("AudioSource/442903__qubodup__slash.wav");
-		if (FFileHelper::LoadFileToArray(File, *Path) && Wave.ReadWaveInfo(File.GetData(), File.Num()) &&
-			*Wave.pFormatTag == 1 && *Wave.pBitsPerSample == 16)
-		{
-			Audio::FSampleBuffer Samples(reinterpret_cast<const int16*>(Wave.SampleDataStart),
-				Wave.SampleDataSize / sizeof(int16), *Wave.pChannels, *Wave.pSamplesPerSec);
-			Audio::FSoundWavePCMWriter Writer;
-			USoundWave* Slash = Writer.SynchronouslyWriteSoundWave(Samples);
-			if (!WeaponImpact) WeaponImpact = Slash;
-			if (!FistImpact) FistImpact = Slash;
-		}
 	}
 
 	InitializeSkillEffectPool();

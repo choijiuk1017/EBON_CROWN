@@ -58,13 +58,14 @@ public:
 	void ClearSavePoints();
 
 	// 세이브 및 로드 기능 추가
-	void SaveGameData();
+	void SaveGameData(bool bKeepContinueLocation = false);
 	bool LoadGameData();
 	bool PrepareContinue(FName& OutMap);
 	void RestoreContinueLocation(APlayerCharacter* Player);
 	FName LoadedMapName = NAME_None;
 	FVector LoadedLocation = FVector::ZeroVector;
 	bool bRestoreContinueLocation = false;
+	bool bContinueAtPlayerStart = false;
 
 	TArray<FString> GetActivatedSavePointNames() const;
 

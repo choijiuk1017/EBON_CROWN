@@ -51,7 +51,7 @@ void UTPRGameInstance::ClearSavePoints()
 	DiscoveredSavePoints.Empty();
 }
 
-void UTPRGameInstance::SaveGameData()
+void UTPRGameInstance::SaveGameData(bool bKeepContinueLocation)
 {
 	// Capture current state immediately before writing the save.
 	if (APlayerCharacter* Player = Cast<APlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -64,7 +64,16 @@ void UTPRGameInstance::SaveGameData()
 	{
 		SaveGameInstance->LastSavedMapName = FName(*UGameplayStatics::GetCurrentLevelName(GetWorld(), true));
 
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		if (bKeepContinueLocation)
+		{
+			if (!LoadedMapName.IsNone())
+			{
+				SaveGameInstance->LastSavedMapName = LoadedMapName;
+				SaveGameInstance->LastSavedLocation = LoadedLocation;
+			}
+			SaveGameInstance->bContinueAtPlayerStart = LoadedMapName.IsNone() || bContinueAtPlayerStart;
+		}
+		else if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 		{
 			if (APawn* Pawn = PC->GetPawn())
 			{
@@ -109,7 +118,16 @@ void UTPRGameInstance::SaveGameData()
 			SaveGameInstance->ItemEnhanceLevels.Add(Id, It.EnhanceLevel); // ¡Ú ÇÙ½É
 		}
 
-		UGameplayStatics::SaveGameToSlot(SaveGameInstance, SaveSlotName, UserIndex);
+		if (UGameplayStatics::SaveGameToSlot(SaveGameInstance, SaveSlotName, UserIndex))
+		{
+			LoadedMapName = SaveGameInstance->LastSavedMapName;
+			LoadedLocation = SaveGameInstance->LastSavedLocation;
+			bContinueAtPlayerStart = SaveGameInstance->bContinueAtPlayerStart;
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("Could not write game progress to %s"), *SaveSlotName);
+		}
 	}
 }
 
@@ -122,6 +140,7 @@ bool UTPRGameInstance::LoadGameData()
 		{
 			LoadedMapName = LoadedGame->LastSavedMapName;
 			LoadedLocation = LoadedGame->LastSavedLocation;
+			bContinueAtPlayerStart = LoadedGame->bContinueAtPlayerStart;
 			PendingSavePointID = NAME_None;
 			bShouldRespawn = false;
 			bRestoreContinueLocation = false;
@@ -218,7 +237,7 @@ bool UTPRGameInstance::PrepareContinue(FName& OutMap)
 {
 	if (!LoadGameData() || LoadedMapName.IsNone()) return false;
 	OutMap = LoadedMapName;
-	bRestoreContinueLocation = true;
+	bRestoreContinueLocation = !bContinueAtPlayerStart;
 	return true;
 }
 
@@ -337,6 +356,7 @@ void UTPRGameInstance::RegisterClearedBoss(FName BossID)
 {
 	if (BossID.IsNone()) return;
 	ClearedBoss.Add(BossID);
+	SaveGameData(/*bKeepContinueLocation=*/true);
 }
 
 bool UTPRGameInstance::HasClearedBoss(FName BossID) const
@@ -377,6 +397,7 @@ bool UTPRGameInstance::DeleteSaveData()
 	bRestoreContinueLocation = false;
 	LoadedMapName = NAME_None;
 	LoadedLocation = FVector::ZeroVector;
+	bContinueAtPlayerStart = false;
 	CollectedItemAssets.Empty();
 	LoadedEnhanceLevels.Empty();
 	FinishedTutorials.Empty();

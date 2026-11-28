@@ -8,6 +8,7 @@
 #include "UI/SavePointUI/SavePointMenu.h"
 #include "Third_Person_RPG/Character/PlayerCharacter.h"
 #include "Kismet/GameplayStatics.h"
+#include "Instance/TPRGameInstance.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/PlayerController.h"
 
@@ -315,6 +316,7 @@ void ULevelUpMenu::ApplyPendingToPlayer()
 		PC->SpendCurrency(NeedCurrency);
 
 		PC->RecalculateStatsAfterLevelUp(false);
+		if (auto* GI = PC->GetGameInstance<UTPRGameInstance>()) GI->SaveGameData();
 
 		Pending.Init(0, 8);
 		UpdateCurrentStats();

@@ -386,9 +386,8 @@ void ABossCharacter::TakeDamage(int32 DamageAmount)
 			AIController->UnPossess();
 		}
 
-		OnBossDied.Broadcast();
-
 		GrantCurrencyToKiller();
+		OnBossDied.Broadcast();
 
 		if (HPBarWidget)
 		{

@@ -55,7 +55,7 @@ void AEnemyCharacter::BeginPlay()
 	if (bUseBalanceProfile)
 	{
 		CombatBalance::Apply(this, EnemyStats.MaxHP, EnemyStats.CurrentHP,
-			EnemyStats.AttackPower, EnemyStats.Defense, CurrencyReward);
+			EnemyStats.AttackPower, EnemyStats.Defense, CurrencyReward, &bResistStaggerDuringAttacks);
 	}
 
 	EnsureHPBar();
@@ -206,7 +206,7 @@ void AEnemyCharacter::Heal(int32 Amount)
 
 void AEnemyCharacter::OnAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 {
-	if (bIsDead) return;
+	if (bIsDead || bInterrupted) return;
 
 	CurrentAttackStep++;
 
@@ -326,7 +326,9 @@ void AEnemyCharacter::TakeDamage(int32 DamageAmount)
 
 	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
 	{
-		if (HitReactMontage)
+		const bool bArmoredAttack = bResistStaggerDuringAttacks && AttackMontages.ContainsByPredicate(
+			[AnimInstance](const UAnimMontage* Attack) { return Attack && AnimInstance->Montage_IsPlaying(Attack); });
+		if (HitReactMontage && !bArmoredAttack)
 		{
 			AnimInstance->Montage_Play(HitReactMontage);
 

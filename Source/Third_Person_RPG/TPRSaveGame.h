@@ -75,6 +75,10 @@ public:
 	UPROPERTY(VisibleAnywhere)
 	FVector LastSavedLocation;
 
+	// Used when the first boss is defeated before any checkpoint was saved.
+	UPROPERTY()
+	bool bContinueAtPlayerStart = false;
+
 	UPROPERTY(VisibleAnywhere)
 	TArray<FString> ActivatedSavePointNames;
 

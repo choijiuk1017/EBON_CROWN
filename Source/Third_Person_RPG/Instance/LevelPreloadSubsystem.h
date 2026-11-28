@@ -21,8 +21,8 @@ public:
 
 private:
 	void RemoveProgress();
-	TSharedPtr<class SWidget> ProgressOverlay;
-	TWeakObjectPtr<class UGameViewportClient> ProgressViewport;
+	UPROPERTY(Transient)
+	TObjectPtr<class UTravelProgressWidget> ProgressScreen;
 	FTimerHandle TravelTimer;
 	bool bTravelPending = false;
 	void ReleasePreload();

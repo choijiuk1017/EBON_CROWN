@@ -37,10 +37,6 @@ protected:
 	class UWidgetAnimation* StartAnim;
 
 
-	UPROPERTY(EditDefaultsOnly, Category = "UI")
-	TSubclassOf<UUserWidget> LoadingScreen;
-
-	UUserWidget* LoadingScreenWidget;
 
 
 	UPROPERTY(meta = (BindWidgetOptional)) UTextBlock* CreditsText;

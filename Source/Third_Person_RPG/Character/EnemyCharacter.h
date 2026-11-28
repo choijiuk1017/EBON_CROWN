@@ -88,6 +88,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HitReact")
 	float HitReactDuration = 0.5f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HitReact")
+	bool bResistStaggerDuringAttacks = false;
+
 	UPROPERTY()
 	UHPBar* HPBarWidget;
 

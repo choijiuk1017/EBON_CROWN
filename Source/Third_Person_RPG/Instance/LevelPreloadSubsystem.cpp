@@ -5,13 +5,9 @@
 #include "Engine/GameInstance.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
-#include "Engine/GameViewportClient.h"
+#include "UI/TravelProgressWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Notifications/SProgressBar.h"
-#include "Widgets/Text/STextBlock.h"
-#include "Widgets/SBoxPanel.h"
 #include "Misc/PackageName.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -113,10 +109,8 @@ TSharedPtr<FStreamableHandle> ULevelPreloadSubsystem::PreloadLevel(FName LevelNa
 
 void ULevelPreloadSubsystem::RemoveProgress()
 {
-	if (ProgressViewport.IsValid() && ProgressOverlay)
-		ProgressViewport->RemoveViewportWidgetContent(ProgressOverlay.ToSharedRef());
-	ProgressOverlay.Reset();
-	ProgressViewport.Reset();
+	if (ProgressScreen) ProgressScreen->RemoveFromParent();
+	ProgressScreen = nullptr;
 	bTravelPending = false;
 }
 
@@ -126,39 +120,11 @@ void ULevelPreloadSubsystem::OpenWithProgress(FName LevelName)
 	if (!World || LevelName.IsNone() || bTravelPending) return;
 	const TSharedPtr<FStreamableHandle> Pending = PreloadLevel(LevelName);
 	bTravelPending = true;
-	ProgressViewport = World->GetGameViewport();
-	if (ProgressViewport.IsValid())
+	ProgressScreen = CreateWidget<UTravelProgressWidget>(World, UTravelProgressWidget::StaticClass());
+	if (ProgressScreen)
 	{
-		auto Ready = [Pending]() { return !Pending || Pending->HasLoadCompleted() || Pending->WasCanceled(); };
-		ProgressOverlay = SNew(SBox)
-			.Visibility(EVisibility::HitTestInvisible)
-			.VAlign(VAlign_Bottom)
-			.Padding(FMargin(60.f, 0.f, 60.f, 40.f))
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 0.f, 0.f, 6.f)
-				[
-					SNew(STextBlock).Text_Lambda([Pending, Ready]()
-					{
-						if (Ready()) return NSLOCTEXT("Loading", "OpeningMap", "\uB9F5 \uC5EC\uB294 \uC911");
-						return FText::Format(NSLOCTEXT("Loading", "AssetPercent", "\uC5D0\uC14B \uB85C\uB529 {0}%"),
-							FText::AsNumber(FMath::Clamp(FMath::FloorToInt(Pending->GetProgress() * 100.f), 0, 99)));
-					})
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SBox).HeightOverride(8.f)
-					[
-						SNew(SProgressBar).FillColorAndOpacity(FLinearColor(0.76f, 0.56f, 0.25f))
-						.Percent_Lambda([Pending, Ready]() -> TOptional<float>
-						{
-							if (Ready()) return TOptional<float>();
-							return Pending->GetProgress();
-						})
-					]
-				]
-			];
-		ProgressViewport->AddViewportWidgetContent(ProgressOverlay.ToSharedRef(), 10000);
+		ProgressScreen->LoadHandle = Pending;
+		ProgressScreen->AddToViewport(10000);
 	}
 
 	World->GetTimerManager().SetTimer(TravelTimer, FTimerDelegate::CreateWeakLambda(this,
@@ -168,5 +134,5 @@ void ULevelPreloadSubsystem::OpenWithProgress(FName LevelName)
 			if (!bReadyLastTick) { bReadyLastTick = true; return; }
 			GetWorld()->GetTimerManager().ClearTimer(TravelTimer);
 			UGameplayStatics::OpenLevel(this, LevelName);
-		}), 0.05f, true);
+		}), 0.05f, FTimerManagerTimerParameters{ .bLoop = true, .bMaxOncePerFrame = true });
 }

@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Kismet/GameplayStatics.h"
+#include "Instance/TPRGameInstance.h"
 
 #include "Third_Person_RPG/Character/PlayerCharacter.h"
 #include "Third_Person_RPG/Inventory/InventoryItem.h"
@@ -237,6 +238,7 @@ void UWeaponUpgradeWidget::DoUpgrade(UInventoryItem* Item, int32 NeededCurrency)
 	}
 
 	Item->EnhanceLevel += 1;
+	if (auto* GI = Player->GetGameInstance<UTPRGameInstance>()) GI->SaveGameData();
 
 	if (CachedInvComp)
 	{
