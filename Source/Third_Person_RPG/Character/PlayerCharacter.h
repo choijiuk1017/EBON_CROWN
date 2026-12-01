@@ -359,6 +359,11 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = Animation)
 	TObjectPtr<class UAnimMontage> DrinkPotionMontage;
+
+	int32 PendingPotionInstanceID = INDEX_NONE;
+	float PotionGulpTime = 0.f;
+	bool bDrinkingHPPotion = false;
+	void UpdatePotionRecovery();
 	
 
 	//Data Section
@@ -580,9 +585,6 @@ protected:
 
 	UFUNCTION(BlueprintCallable, Category = "Status|FP")
 	void ConsumeFP(int32 Amount);
-
-	UFUNCTION(BlueprintCallable, Category = "Potion")
-	void UsePotion(UAnimMontage* Montage, bool bInterrupted);
 
 	UPROPERTY(EditDefaultsOnly, Category = "Enhance")
 	float EnhanceDamageRatePerLevel = 0.05f; 

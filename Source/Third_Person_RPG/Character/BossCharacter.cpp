@@ -357,7 +357,11 @@ void ABossCharacter::TakeDamage(int32 DamageAmount)
 	float DamageMultiplier = 100.f / (100.f + static_cast<float>(Defense));
 	float FinalDamage = DamageAmount * DamageMultiplier;
 
+	const int32 PreviousHP = BossStats.CurrentHP;
 	BossStats.CurrentHP -= FinalDamage;
+	UE_LOG(LogTemp, Log, TEXT("[EnemyDamage] %s raw=%d defense=%d HP=%d->%d lost=%d"),
+		*GetName(), DamageAmount, Defense, PreviousHP, FMath::Max(0, BossStats.CurrentHP),
+		PreviousHP - FMath::Max(0, BossStats.CurrentHP));
 	if (bWasAlive && FinalDamage > 0.f && LastAttacker.IsValid())
 	{
 		if (ATPRPlayerController* PC = Cast<ATPRPlayerController>(LastAttacker->GetController()))

@@ -3,6 +3,8 @@
 
 #include "PlayerCharacter.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimNotifies/AnimNotify_PlaySound.h"
+#include "Sound/SoundBase.h"
 
 #include "Engine/EngineTypes.h"
 #include "Engine/OverlapResult.h"
@@ -320,6 +322,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 void APlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (PendingPotionInstanceID != INDEX_NONE) UpdatePotionRecovery();
 
 	if (StaminaComponent)
 	{
@@ -852,14 +855,60 @@ void APlayerCharacter::DrinkPotion()
 	if (!AnimInstance || !DrinkPotionMontage) return;
 	if (AnimInstance->Montage_IsPlaying(DrinkPotionMontage)) return;
 
+	// Follow the authored gulp sound even if the montage playback rate changes.
+	const FAnimNotifyEvent* Gulp = DrinkPotionMontage->Notifies.FindByPredicate([](const FAnimNotifyEvent& Event)
+	{
+		const UAnimNotify_PlaySound* Notify = Cast<UAnimNotify_PlaySound>(Event.Notify);
+		return Notify && Notify->Sound && Notify->Sound->GetFName() == TEXT("Drink_Potion");
+	});
+	if (!ensureMsgf(Gulp, TEXT("Potion montage requires the Drink_Potion sound notify"))) return;
+
 	// Drink on the upper-body slot while locomotion continues.
 	if (AnimInstance->Montage_Play(DrinkPotionMontage) <= 0.f) return;
-	if (FAnimMontageInstance* Drink = AnimInstance->GetActiveInstanceForMontage(DrinkPotionMontage))
-		Drink->PushDisableRootMotion();
+	FAnimMontageInstance* Drink = AnimInstance->GetActiveInstanceForMontage(DrinkPotionMontage);
+	if (!Drink) return;
+	Drink->PushDisableRootMotion();
+	PendingPotionInstanceID = Drink->GetInstanceID();
+	bDrinkingHPPotion = bIsHPPotion;
+	PotionGulpTime = Gulp->GetTriggerTime();
 
-	FOnMontageEnded EndDelegate;
-	EndDelegate.BindUObject(this, &APlayerCharacter::UsePotion);
-	AnimInstance->Montage_SetEndDelegate(EndDelegate, DrinkPotionMontage);
+	// Settle the last animation frame before discarding an interrupted drink.
+	Drink->OnMontageBlendingOutStarted.BindWeakLambda(this, [this, ID = PendingPotionInstanceID](UAnimMontage*, bool)
+	{
+		if (PendingPotionInstanceID == ID)
+		{
+			UpdatePotionRecovery();
+			PendingPotionInstanceID = INDEX_NONE;
+		}
+	});
+}
+
+void APlayerCharacter::UpdatePotionRecovery()
+{
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	FAnimMontageInstance* Drink = AnimInstance ? AnimInstance->GetMontageInstanceForID(PendingPotionInstanceID) : nullptr;
+	if (!Drink || bIsDead || bIsRoll)
+	{
+		PendingPotionInstanceID = INDEX_NONE;
+		return;
+	}
+	if (Drink->GetPosition() < PotionGulpTime) return;
+	PendingPotionInstanceID = INDEX_NONE;
+	if ((bDrinkingHPPotion ? HPPotionCount : FPPotionCount) <= 0) return;
+	if (bDrinkingHPPotion)
+	{
+		--HPPotionCount;
+		CombatStats.CurrentHP = FMath::Min(CombatStats.CurrentHP + 500, DerivedStats.MaxHP);
+		OnHPChanged.Broadcast(CombatStats.CurrentHP, DerivedStats.MaxHP);
+	}
+	else
+	{
+		--FPPotionCount;
+		CombatStats.CurrentFP = FMath::Min(CombatStats.CurrentFP + 100, DerivedStats.MaxFP);
+		OnFPChanged.Broadcast(CombatStats.CurrentFP, DerivedStats.MaxFP);
+	}
+	if (CurrentEquipedWidgetInstance)
+		CurrentEquipedWidgetInstance->UpdatePotionCounts(HPPotionCount, FPPotionCount);
 }
 
 void APlayerCharacter::ChangePotion()
@@ -875,42 +924,6 @@ void APlayerCharacter::ChangePotion()
 		CurrentEquipedWidgetInstance->ChangePotion(bIsHPPotion, FPPotionCount);
 	}
 	
-}
-
-void APlayerCharacter::UsePotion(UAnimMontage* Montage, bool bInterrupted)
-{
-	if (Montage != DrinkPotionMontage)
-		return;
-
-	if (!bInterrupted && !bIsDead)
-	{
-		if (bIsHPPotion)
-		{
-			if (HPPotionCount > 0)
-			{
-				HPPotionCount -= 1;
-
-				if (CurrentEquipedWidgetInstance)
-					CurrentEquipedWidgetInstance->UpdatePotionCounts(HPPotionCount, FPPotionCount);
-
-				CombatStats.CurrentHP = FMath::Min(CombatStats.CurrentHP + 500, DerivedStats.MaxHP);
-				OnHPChanged.Broadcast(CombatStats.CurrentHP, DerivedStats.MaxHP);
-			}
-		}
-		else
-		{
-			if (FPPotionCount > 0)
-			{
-				FPPotionCount -= 1;
-				if (CurrentEquipedWidgetInstance)
-					CurrentEquipedWidgetInstance->UpdatePotionCounts(HPPotionCount, FPPotionCount);
-
-				CombatStats.CurrentFP = FMath::Min(CombatStats.CurrentFP + 100, DerivedStats.MaxFP);
-				OnFPChanged.Broadcast(CombatStats.CurrentFP, DerivedStats.MaxFP);
-			}
-		}
-
-	}
 }
 
 void APlayerCharacter::RecalculateStatsAfterLevelUp(bool bRefillHPFPStamina)

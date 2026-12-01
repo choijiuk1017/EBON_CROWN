@@ -17,6 +17,7 @@
 #include "Engine/OverlapResult.h"
 #include "Components/ProgressBar.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
 #include "BehaviorTree/BlackboardComponent.h"
 
 #define CHANNEL_ACTION ECollisionChannel::ECC_GameTraceChannel2
@@ -56,6 +57,13 @@ void AEnemyCharacter::BeginPlay()
 	{
 		CombatBalance::Apply(this, EnemyStats.MaxHP, EnemyStats.CurrentHP,
 			EnemyStats.AttackPower, EnemyStats.Defense, CurrencyReward, &bResistStaggerDuringAttacks);
+		int32 RewardMultiplier = 1;
+		const FString Map = UGameplayStatics::GetCurrentLevelName(this, true);
+		if (GConfig && GConfig->GetInt(TEXT("EbonCrown.EnemyRewardsByMap"), *Map, RewardMultiplier, GGameIni))
+		{
+			CurrencyReward = static_cast<int32>(FMath::Clamp<int64>(
+				static_cast<int64>(CurrencyReward) * RewardMultiplier, 0, MAX_int32));
+		}
 	}
 
 	EnsureHPBar();
@@ -272,7 +280,11 @@ void AEnemyCharacter::TakeDamage(int32 DamageAmount)
 	float DamageMultiplier = 100.f / (100.f + static_cast<float>(Defense));
 	float FinalDamage = DamageAmount * DamageMultiplier;
 
+	const int32 PreviousHP = EnemyStats.CurrentHP;
 	EnemyStats.CurrentHP -= FinalDamage;
+	UE_LOG(LogTemp, Log, TEXT("[EnemyDamage] %s raw=%d defense=%d HP=%d->%d lost=%d"),
+		*GetName(), DamageAmount, Defense, PreviousHP, FMath::Max(0, EnemyStats.CurrentHP),
+		PreviousHP - FMath::Max(0, EnemyStats.CurrentHP));
 	if (bWasAlive && FinalDamage > 0.f && LastAttacker.IsValid())
 	{
 		if (ATPRPlayerController* PC = Cast<ATPRPlayerController>(LastAttacker->GetController()))

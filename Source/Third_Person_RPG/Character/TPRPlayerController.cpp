@@ -58,6 +58,8 @@ void ATPRPlayerController::SetupInputComponent()
 	Super::SetupInputComponent();
 
 	UEnhancedInputComponent* EIC = CastChecked<UEnhancedInputComponent>(InputComponent);
+	InputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ATPRPlayerController::GrantDemoCurrency);
+	InputComponent->BindKey(EKeys::Slash, IE_Pressed, this, &ATPRPlayerController::GrantDemoCurrency);
 	InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &ATPRPlayerController::ToggleLockOn);
 	InputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ATPRPlayerController::ToggleLockOn);
 	InputComponent->BindAxisKey(EKeys::Gamepad_LeftY, this, &ATPRPlayerController::PadMoveForward);
@@ -332,6 +334,12 @@ namespace
 	{
 		return Target->GetActorLocation() + FVector::UpVector * Target->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.45f;
 	}
+}
+
+void ATPRPlayerController::GrantDemoCurrency()
+{
+	if (!CanUsePadGameplay()) return;
+	CachedCharacter->AddCurrency(100000);
 }
 
 void ATPRPlayerController::ToggleLockOn()

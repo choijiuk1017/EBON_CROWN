@@ -104,6 +104,7 @@ private:
 	void StopCombatRumble();
 	TWeakObjectPtr<ACharacter> LockTarget;
 	float OcclusionTime = 0.f;
+	void GrantDemoCurrency();
 	void ToggleLockOn();
 	void TrackLockTarget(float DeltaTime);
 	void DrawLockMarker(class AHUD* HUD, class UCanvas* Canvas);

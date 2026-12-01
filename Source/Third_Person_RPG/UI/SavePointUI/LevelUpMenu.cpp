@@ -5,6 +5,7 @@
 #include "Third_Person_RPG/Character/CombatBalance.h"
 
 #include "Components/Button.h"
+#include "Component/PlayerCombatComponent.h"
 #include "UI/SavePointUI/SavePointMenu.h"
 #include "Third_Person_RPG/Character/PlayerCharacter.h"
 #include "Kismet/GameplayStatics.h"
@@ -133,6 +134,17 @@ void ULevelUpMenu::RefreshPreview()
 			Attr.Faith + Pending[6],
 			Attr.Arcane + Pending[7]
 		};
+
+		if (Text_Attack && PC->GetCombatComponent())
+		{
+			FCharacterAttributes Preview = Attr;
+			Preview.Strength = Values[3];
+			Preview.Dexterity = Values[4];
+			Preview.Intelligence = Values[5];
+			Preview.Faith = Values[6];
+			Preview.Arcane = Values[7];
+			Text_Attack->SetText(FText::AsNumber(PC->GetCombatComponent()->CalculateAttackPower(Preview, PC->GetCurrentWeapon())));
+		}
 
 		for (int32 i = 0; i < 8; ++i)
 		{

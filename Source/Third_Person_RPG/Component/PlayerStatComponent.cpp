@@ -4,6 +4,7 @@
 #include "Component/PlayerStatComponent.h"
 
 #include "Third_Person_RPG/Character/PlayerCharacter.h"
+#include "Character/CombatBalance.h"
 #include "Third_Person_RPG/Character/TPRPlayerController.h"
 #include "Third_Person_RPG/Instance/TPRGameInstance.h"
 #include "Third_Person_RPG/Inventory/InventoryComponent.h"
@@ -67,7 +68,7 @@ void UPlayerStatComponent::InitializeCombatStats()
 	OwnerPlayer->CombatStats.CurrentStamina = OwnerPlayer->DerivedStats.MaxStamina;
 
 	OwnerPlayer->CombatStats.AttackPower =
-		50 + (OwnerPlayer->CharacterAttributes.Strength * 2);
+		CombatBalance::UnarmedAttackPower(OwnerPlayer->CharacterAttributes.Strength);
 
 	OwnerPlayer->CombatStats.Defense =
 		10 + FMath::RoundToInt(OwnerPlayer->CharacterAttributes.Strength * 1.5f);

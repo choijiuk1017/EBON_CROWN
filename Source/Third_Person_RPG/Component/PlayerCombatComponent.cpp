@@ -7,6 +7,7 @@
 #include "Character/TPRPlayerController.h"
 
 #include "Third_Person_RPG/Character/PlayerCharacter.h"
+#include "Character/CombatBalance.h"
 #include "Third_Person_RPG/Character/EnemyCharacter.h"
 #include "Third_Person_RPG/Character/BossCharacter.h"
 #include "Third_Person_RPG/Data/MMComboActionData.h"
@@ -74,7 +75,7 @@ void UPlayerCombatComponent::ResetCombatStats()
 	if (!OwnerPlayer) return;
 
 	OwnerPlayer->CombatStats.AttackPower =
-		50 + (OwnerPlayer->CharacterAttributes.Strength * 2) + (OwnerPlayer->bIsPray ? 50 : 0);
+		CalculateAttackPower(OwnerPlayer->CharacterAttributes, nullptr);
 
 	OwnerPlayer->CombatStats.Defense =
 		10 + FMath::RoundToInt(OwnerPlayer->CharacterAttributes.Strength * 1.5f) + (OwnerPlayer->bIsPray ? 10 : 0);
@@ -82,27 +83,45 @@ void UPlayerCombatComponent::ResetCombatStats()
 
 void UPlayerCombatComponent::ApplyWeaponStats(ATPRWeapon* Weapon)
 {
-	if (!OwnerPlayer || !Weapon || !Weapon->ItemData) return;
-
-	const UWeaponItemData* WeaponItemData = Cast<UWeaponItemData>(Weapon->ItemData);
-	if (!WeaponItemData) return;
-
-	const FWeaponStatData& Stat = WeaponItemData->WeaponStats;
-
+	if (!OwnerPlayer) return;
 	ResetCombatStats();
+	OwnerPlayer->CombatStats.AttackPower = CalculateAttackPower(OwnerPlayer->CharacterAttributes, Weapon);
+}
+
+int32 UPlayerCombatComponent::CalculateAttackPower(const FCharacterAttributes& Attributes, const ATPRWeapon* Weapon) const
+{
+	if (!OwnerPlayer) return 0;
+	const int32 Buff = OwnerPlayer->bIsPray ? 50 : 0;
+	const UWeaponItemData* Data = Weapon ? Cast<UWeaponItemData>(Weapon->ItemData) : nullptr;
+	if (!Data) return CombatBalance::UnarmedAttackPower(Attributes.Strength) + Buff;
+
+	const FWeaponStatData& Stat = Data->WeaponStats;
+	const auto& Starting = OwnerPlayer->GetClass()->GetDefaultObject<APlayerCharacter>()->CharacterAttributes;
+	// Keep starting weapon damage while making investments in supported attributes noticeable.
+	const auto Growth = [this](const FString& Grade, int32 Points)
+	{
+		const float Scale = ConvertScalingToMultiplier(Grade);
+		return Scale > 0.f ? Points * (1.f + Scale) : 0.f;
+	};
+	const float Investment = 2.f * (Attributes.Strength - Starting.Strength)
+		+ Growth(Stat.StrengthScaling, Attributes.Strength - Starting.Strength)
+		+ Growth(Stat.DexterityScaling, Attributes.Dexterity - Starting.Dexterity)
+		+ Growth(Stat.IntelligenceScaling, Attributes.Intelligence - Starting.Intelligence)
+		+ Growth(Stat.FaithScaling, Attributes.Faith - Starting.Faith)
+		+ Growth(Stat.ArcaneScaling, Attributes.Arcane - Starting.Arcane);
 
 	const float PhysicalScaling =
-		ConvertScalingToMultiplier(Stat.StrengthScaling) * OwnerPlayer->CharacterAttributes.Strength +
-		ConvertScalingToMultiplier(Stat.DexterityScaling) * OwnerPlayer->CharacterAttributes.Dexterity;
+		ConvertScalingToMultiplier(Stat.StrengthScaling) * Attributes.Strength +
+		ConvertScalingToMultiplier(Stat.DexterityScaling) * Attributes.Dexterity;
 
 	const float MagicScaling =
-		ConvertScalingToMultiplier(Stat.IntelligenceScaling) * OwnerPlayer->CharacterAttributes.Intelligence;
+		ConvertScalingToMultiplier(Stat.IntelligenceScaling) * Attributes.Intelligence;
 
 	const float FireScaling =
-		ConvertScalingToMultiplier(Stat.ArcaneScaling) * OwnerPlayer->CharacterAttributes.Arcane;
+		ConvertScalingToMultiplier(Stat.ArcaneScaling) * Attributes.Arcane;
 
 	const float LightningScaling =
-		ConvertScalingToMultiplier(Stat.FaithScaling) * OwnerPlayer->CharacterAttributes.Faith;
+		ConvertScalingToMultiplier(Stat.FaithScaling) * Attributes.Faith;
 
 	const float HolyScaling = LightningScaling;
 
@@ -121,8 +140,10 @@ void UPlayerCombatComponent::ApplyWeaponStats(ATPRWeapon* Weapon)
 	TotalLightning = FMath::RoundToInt(static_cast<float>(TotalLightning) * EnhanceMul);
 	TotalHoly = FMath::RoundToInt(static_cast<float>(TotalHoly) * EnhanceMul);
 
-	OwnerPlayer->CombatStats.AttackPower =
-		TotalPhysical + TotalMagic + TotalFire + TotalLightning + TotalHoly + (OwnerPlayer->bIsPray ? 50 : 0);
+	const int32 WeaponPower = TotalPhysical + TotalMagic + TotalFire + TotalLightning + TotalHoly;
+	// Each weighted investment point adds 1% of weapon power, with the existing flat growth as a floor.
+	const float DamagePerPoint = FMath::Max(EnhanceMul, WeaponPower * 0.01f);
+	return WeaponPower + FMath::RoundToInt(Investment * DamagePerPoint) + Buff;
 }
 
 void UPlayerCombatComponent::BasicAttack()

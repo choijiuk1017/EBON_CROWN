@@ -8,6 +8,7 @@
 
 #include "PlayerCombatComponent.generated.h"
 
+struct FCharacterAttributes;
 class APlayerCharacter;
 class ATPRWeapon;
 class UInventoryItem;
@@ -49,6 +50,7 @@ public:
 	void EnableWeaponHitBox();
 	void DisableWeaponHitBox();
 
+	int32 CalculateAttackPower(const FCharacterAttributes& Attributes, const ATPRWeapon* Weapon) const;
 	void ApplyWeaponStats(ATPRWeapon* Weapon);
 	void ResetCombatStats();
 

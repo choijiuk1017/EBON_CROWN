@@ -8,6 +8,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/BodyInstance.h"
 
 static void StartDeathRagdoll(ACharacter& Character)
 {
@@ -34,12 +35,27 @@ static void StartDeathRagdoll(ACharacter& Character)
     Body->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
     Body->SetCollisionResponseToAllChannels(ECR_Ignore);
     Body->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
-    Body->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+    Body->SetGenerateOverlapEvents(false);
+    Body->bIgnoreRadialImpulse = true;
+    Body->bIgnoreRadialForce = true;
+    Body->SetAllMotorsAngularPositionDrive(false, false);
+    Body->SetAllMotorsAngularVelocityDrive(false, false);
     Body->SetEnableGravity(true);
     Body->SetSimulatePhysics(true);
     Body->SetAllBodiesSimulatePhysics(true);
     Body->SetAllBodiesPhysicsBlendWeight(1.f);
-    Body->WakeAllRigidBodies();
+    // The last animation pose can intersect the floor. Limit the initial separation impulse on every limb.
+    for (FBodyInstance* Limb : Body->Bodies)
+    {
+        if (!Limb || !Limb->IsValidBodyInstance()) continue;
+        Limb->SetMaxDepenetrationVelocity(60.f);
+        Limb->SetLinearVelocity(FVector::ZeroVector, false);
+        Limb->SetAngularVelocityInRadians(FVector::ZeroVector, false);
+        Limb->SetMaxAngularVelocityInRadians(6.f, false);
+        Limb->LinearDamping = FMath::Max(Limb->LinearDamping, 1.5f);
+        Limb->AngularDamping = FMath::Max(Limb->AngularDamping, 4.f);
+        Limb->UpdateDampingProperties();
+    }
 }
 
 void PlayDeathThenRagdoll(ACharacter& Character)
